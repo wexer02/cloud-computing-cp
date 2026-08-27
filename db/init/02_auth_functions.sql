@@ -74,6 +74,7 @@ CREATE OR REPLACE FUNCTION auth_get_invite_by_token_hash(p_token_hash TEXT)
 RETURNS TABLE (
     id UUID,
     tenant_id UUID,
+    team_id UUID,
     email TEXT,
     token_hash TEXT,
     role TEXT,
@@ -85,7 +86,7 @@ LANGUAGE sql
 SECURITY DEFINER
 SET search_path = public
 AS $$
-    SELECT i.id, i.tenant_id, i.email, i.token_hash, i.role,
+    SELECT i.id, i.tenant_id, i.team_id, i.email, i.token_hash, i.role,
            i.expires_at, i.accepted_at, i.created_at
     FROM invites i
     WHERE i.token_hash = p_token_hash

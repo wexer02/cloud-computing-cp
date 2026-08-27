@@ -13,7 +13,7 @@ const router = express.Router();
  */
 router.post('/', authenticateToken, requireRole(['Admin']), async (req, res) => {
   try {
-    const { email, role } = req.body;
+    const { email, role, team_id } = req.body;
     if (!email || !role) {
       return res.status(400).json({ error: 'email and role are required' });
     }
@@ -28,9 +28,9 @@ router.post('/', authenticateToken, requireRole(['Admin']), async (req, res) => 
 
     const invite = await runWithTenantContext(req.user.tenant_id, async (client) => {
       const result = await client.query(
-        `INSERT INTO invites (tenant_id, email, token_hash, role, expires_at)
-         VALUES ($1, $2, $3, $4, $5) RETURNING id, email, role, expires_at`,
-        [req.user.tenant_id, email, tokenHash, role, expiresAt]
+        `INSERT INTO invites (tenant_id, team_id, email, token_hash, role, expires_at)
+         VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, team_id, email, role, expires_at`,
+        [req.user.tenant_id, team_id || null, email, tokenHash, role, expiresAt]
       );
       return result.rows[0];
     });
@@ -83,11 +83,21 @@ router.post('/accept', async (req, res) => {
          VALUES ($1, NULL, $2, $3, $4, $5) RETURNING id, name, email, role, tenant_id`,
         [invite.tenant_id, name, invite.email, invite.role, passwordHash]
       );
+      const newUser = userRes.rows[0];
+
+      // If invite had a target team, add user to that team
+      if (invite.team_id) {
+        await client.query(
+          `INSERT INTO team_members (team_id, user_id, tenant_id) VALUES ($1, $2, $3)
+           ON CONFLICT DO NOTHING`,
+          [invite.team_id, newUser.id, invite.tenant_id]
+        );
+      }
 
       // Mark invite accepted
       await client.query('UPDATE invites SET accepted_at = NOW() WHERE id = $1', [invite.id]);
 
-      return userRes.rows[0];
+      return newUser;
     });
 
     const authToken = jwt.sign(

@@ -244,6 +244,129 @@ async function runIsolationTest() {
       throw new Error(`❌ FAIL: Tenant A deleted Tenant B invite! Status: ${delInviteRes.status}`);
     }
 
+    // --- TEAMS ISOLATION ASSERTIONS ---
+    // Teams are a newer tenant-scoped resource; Tenant B creates one (with its
+    // own admin as lead), then Tenant A tries every cross-tenant operation.
+    const aliceUserId = tenantARes.body.user.id;
+
+    const teamBRes = await request(app)
+      .post('/api/teams')
+      .set('Authorization', `Bearer ${tokenB}`)
+      .send({
+        name: 'Tenant B Secret Team',
+        description: 'Do not cross the streams',
+        lead_id: bobUserId,
+      })
+      .expect(201);
+
+    const teamBId = teamBRes.body.id;
+    if (teamBRes.body.lead.id !== bobUserId || !teamBRes.body.members.some((m) => m.id === bobUserId)) {
+      throw new Error('❌ FAIL: Created team is missing its lead in members/lead');
+    }
+    console.log(`[Tenant B] Created Team (ID: ${teamBId}) with lead as member`);
+
+    // Assertion 12: Tenant A attempts to fetch Tenant B's team by ID
+    const getTeamRes = await request(app)
+      .get(`/api/teams/${teamBId}`)
+      .set('Authorization', `Bearer ${tokenA}`);
+    if (getTeamRes.status === 404 || getTeamRes.status === 403) {
+      console.log('✅ PASSED: Tenant A GET Tenant B team returned 404/403 (Blocked by RLS)');
+    } else {
+      throw new Error(`❌ FAIL: Tenant A retrieved Tenant B team! Status: ${getTeamRes.status}`);
+    }
+
+    // Assertion 13: Tenant A's team list does NOT contain Tenant B's team
+    const listTeamsRes = await request(app)
+      .get('/api/teams')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .expect(200);
+    if (!listTeamsRes.body.some((t) => t.id === teamBId)) {
+      console.log('✅ PASSED: Tenant A team list does NOT contain Tenant B team');
+    } else {
+      throw new Error('❌ FAIL: Tenant A team list leaked Tenant B team!');
+    }
+
+    // Assertion 14: Tenant A attempts to update Tenant B's team
+    const updateTeamRes = await request(app)
+      .put(`/api/teams/${teamBId}`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ name: 'Hacked Team Name' });
+    if (updateTeamRes.status === 404 || updateTeamRes.status === 403) {
+      console.log('✅ PASSED: Tenant A PUT Tenant B team returned 404/403 (Blocked by RLS)');
+    } else {
+      throw new Error(`❌ FAIL: Tenant A modified Tenant B team! Status: ${updateTeamRes.status}`);
+    }
+
+    // Assertion 15: Tenant A attempts to delete Tenant B's team
+    const delTeamRes = await request(app)
+      .delete(`/api/teams/${teamBId}`)
+      .set('Authorization', `Bearer ${tokenA}`);
+    if (delTeamRes.status === 404 || delTeamRes.status === 403) {
+      console.log('✅ PASSED: Tenant A DELETE Tenant B team returned 404/403 (Blocked by RLS)');
+    } else {
+      throw new Error(`❌ FAIL: Tenant A deleted Tenant B team! Status: ${delTeamRes.status}`);
+    }
+
+    // Assertion 16: Tenant A attempts to add a member to Tenant B's team
+    const addMemberRes = await request(app)
+      .post(`/api/teams/${teamBId}/members`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ user_id: aliceUserId });
+    if (addMemberRes.status === 404 || addMemberRes.status === 403) {
+      console.log('✅ PASSED: Tenant A POST member to Tenant B team returned 404/403 (Blocked by RLS)');
+    } else {
+      throw new Error(`❌ FAIL: Tenant A added member to Tenant B team! Status: ${addMemberRes.status}`);
+    }
+
+    // Assertion 17: Tenant A attempts to remove a member from Tenant B's team
+    const removeMemberRes = await request(app)
+      .delete(`/api/teams/${teamBId}/members/${bobUserId}`)
+      .set('Authorization', `Bearer ${tokenA}`);
+    if (removeMemberRes.status === 404 || removeMemberRes.status === 403) {
+      console.log('✅ PASSED: Tenant A DELETE member from Tenant B team returned 404/403 (Blocked by RLS)');
+    } else {
+      throw new Error(`❌ FAIL: Tenant A removed member from Tenant B team! Status: ${removeMemberRes.status}`);
+    }
+
+    // Positive control: Tenant B can still read its own team (and the lead
+    // round-trips as a member), so the 404s above are isolation, not breakage.
+    const ownTeamRes = await request(app)
+      .get(`/api/teams/${teamBId}`)
+      .set('Authorization', `Bearer ${tokenB}`)
+      .expect(200);
+    if (ownTeamRes.body.name === 'Tenant B Secret Team' && ownTeamRes.body.lead.id === bobUserId) {
+      console.log('✅ PASSED: Tenant B can still read its own team (positive control)');
+    } else {
+      throw new Error('❌ FAIL: Tenant B could not read its own team after cross-tenant attacks');
+    }
+
+    // Positive control: assigning the project to the team surfaces it in the
+    // composed team response with task progress — the shape the Team page renders.
+    const assignProjRes = await request(app)
+      .put(`/api/projects/${projectBId}`)
+      .set('Authorization', `Bearer ${tokenB}`)
+      .send({ team_id: teamBId })
+      .expect(200);
+    if (assignProjRes.body.team_id !== teamBId) {
+      throw new Error('❌ FAIL: Could not assign project to team');
+    }
+
+    const teamWithProjRes = await request(app)
+      .get(`/api/teams/${teamBId}`)
+      .set('Authorization', `Bearer ${tokenB}`)
+      .expect(200);
+    const composedProj = teamWithProjRes.body.projects.find((p) => p.id === projectBId);
+    if (!composedProj) {
+      throw new Error('❌ FAIL: Assigned project missing from team composition');
+    }
+    // taskB was created with no status, so it defaults to 'pending': 1 total, 0 done.
+    if (composedProj.tasksTotal !== 1 || composedProj.tasksDone !== 0) {
+      throw new Error(
+        `❌ FAIL: Team project task progress wrong: ${JSON.stringify(composedProj)}`
+      );
+    }
+    console.log('✅ PASSED: Team composition surfaces assigned project with task progress');
+
     // --- AUTH FLOW SMOKE TESTS (login + invite redemption) ---
     // Regression coverage: login and invite redemption used to query
     // users/invites with no tenant context set, so RLS silently returned zero

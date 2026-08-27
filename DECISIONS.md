@@ -247,3 +247,29 @@ AGENTS.md rule 6), never logged or returned.
 anyway). If Firebase is adopted later, users migrate by backfilling
 `firebase_uid` and switching the login flow; `password_hash` can then be
 nulled or dropped.
+
+---
+
+## ADR-014: Teams as first-class tenant-scoped tables (`teams` + `team_members`)
+
+**Decision:** Teams get their own tables — `teams` (name, description,
+`lead_id` → users) and a `team_members` join table — plus a nullable
+`projects.team_id` so a project can belong to a team. Both new tables carry
+`tenant_id` directly and get the same RLS treatment as every other table
+(`USING` + `WITH CHECK`, `FORCE ROW LEVEL SECURITY`, `app_user` grants),
+consistent with ADR-002/007/008. The API composes each team response with
+its lead, members, and projects (with task progress) server-side in
+`backend/routes/teamRoutes.js`.
+
+**Why:** The Team page needs real, user-defined teams rather than the
+demo-layer's role-group stand-in ("all Admins are one team"). Real teams
+are a natural v1 feature (invites already exist, so team membership has a
+creation path), and modeling them as RLS'd tables keeps the isolation
+guarantee uniform — a team is just another tenant-scoped resource, and the
+isolation test covers it like projects/tasks/invites.
+
+**Cost:** Two new tables + one column to maintain across `db/init` and the
+idempotent migration; `projects.team_id` is denormalized organizational
+metadata (not isolation metadata), so it needs the FK to stay consistent
+with the project's tenant. Migration applies via the usual
+`db/migrations/20260817_teams.sql` on existing volumes.

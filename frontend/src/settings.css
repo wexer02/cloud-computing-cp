@@ -1,0 +1,275 @@
+/* ============================================================
+   Settings & Security Page styles
+   Matches index.css, dashboard.css, team.css tokens.
+   ============================================================ */
+
+/* ---------- Tabs navigation ---------- */
+.settings-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 12px;
+}
+
+.settings-tab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: var(--radius-sm);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--muted);
+  background: transparent;
+  transition: color 0.18s var(--ease-out), background 0.18s var(--ease-out);
+}
+.settings-tab:hover {
+  color: var(--ink);
+  background: rgba(0, 0, 0, 0.03);
+}
+.settings-tab[data-active="true"] {
+  color: var(--accent-deep);
+  background: var(--accent-tint);
+}
+
+/* ---------- Grid Layouts ---------- */
+.settings-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1.2fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.settings-single-col {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* ---------- Cards ---------- */
+.settings-card {
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.settings-card-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 16px;
+}
+
+.settings-card-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.settings-card-desc {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* ---------- Forms & Inputs ---------- */
+.settings-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.settings-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.settings-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-2);
+}
+
+.settings-input {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--surface-sunken);
+  font-size: 14px;
+  color: var(--ink);
+  transition: border-color 0.18s var(--ease-out), box-shadow 0.18s var(--ease-out);
+}
+.settings-input:focus {
+  border-color: var(--accent-deep);
+  box-shadow: 0 0 0 3px var(--accent-tint);
+}
+.settings-input[readonly] {
+  background: #f3f3f0;
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.settings-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.settings-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.settings-btn-primary {
+  padding: 9px 18px;
+  border-radius: var(--radius-sm);
+  background: var(--rail);
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 600;
+  transition: background 0.18s var(--ease-out), transform 0.18s var(--ease-out);
+}
+.settings-btn-primary:hover {
+  background: #2a2a2a;
+  transform: translateY(-1px);
+}
+.settings-btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.settings-toast {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: var(--accent-tint);
+  color: var(--accent-deep);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+/* ---------- Key-Value Metadata Specs ---------- */
+.settings-kv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.settings-kv-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  border: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.settings-kv-key {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.settings-kv-val {
+  color: var(--ink);
+  font-weight: 700;
+  font-family: var(--mono);
+}
+
+/* ---------- RLS & Security Checklist Items ---------- */
+.security-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.security-status-badge.active {
+  background: var(--accent-tint);
+  color: var(--accent-deep);
+}
+
+.security-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.security-check-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface-sunken);
+}
+
+.security-check-icon {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--accent-tint);
+  color: var(--accent-deep);
+  flex-shrink: 0;
+}
+
+.security-check-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.security-check-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.security-check-desc {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+/* ---------- Roles Matrix Table ---------- */
+.matrix-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.matrix-table th,
+.matrix-table td {
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+.matrix-table th {
+  font-weight: 700;
+  color: var(--muted);
+  background: var(--surface-sunken);
+}
+.matrix-table td {
+  color: var(--ink);
+}

@@ -1,0 +1,379 @@
+/* ============================================================
+   Auth pages — Login & Register
+   Matches the app shell visually:
+     Ambient canvas  → Three.js orb full-screen, same as shell
+     Left panel      → dark rail (#111111), lime accent, logo + tagline
+     Right panel     → frosted-cream glass so the orb shows through
+   Uses the same design tokens as index.css / App.css.
+   ============================================================ */
+
+/* ---------- Shell: full-screen, split layout on top of ambient ---------- */
+.auth-shell {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: 420px 1fr;
+  position: relative;
+  font-family: 'Manrope', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 15px;
+  line-height: 1.55;
+  background: #f0efe9; /* slight warm base so canvas blends cleanly */
+}
+
+/* The .ambient div sits inside .auth-panel-left sitting behind left panel content */
+.auth-panel-left {
+  position: relative;
+}
+
+.auth-panel-left .ambient {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.auth-panel-left .ambient canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+@media (max-width: 800px) {
+  .auth-shell {
+    grid-template-columns: 1fr;
+  }
+  .auth-panel-left {
+    display: none !important;
+  }
+}
+
+/* ---------- Left panel: dark rail with glowing 3D orb centerpiece ---------- */
+.auth-panel-left {
+  background: #111111;
+  border-right: 1px solid #262626;
+  display: flex;
+  flex-direction: column;
+  padding: 48px 44px;
+  position: relative;
+  overflow: hidden;
+}
+
+.auth-brand,
+.auth-panel-copy {
+  position: relative;
+  z-index: 1;
+}
+
+/* Subtle lime ambient glow behind the left panel */
+.auth-panel-left::before {
+  content: '';
+  position: absolute;
+  width: 360px;
+  height: 360px;
+  background: radial-gradient(circle, rgba(126, 219, 58, 0.18), transparent 70%);
+  top: -80px;
+  left: -80px;
+  pointer-events: none;
+  z-index: 0;
+}
+.auth-panel-left::after {
+  content: '';
+  position: absolute;
+  width: 280px;
+  height: 280px;
+  background: radial-gradient(circle, rgba(126, 219, 58, 0.12), transparent 70%);
+  bottom: 60px;
+  right: -60px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Logo in left panel */
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: auto;
+}
+
+.auth-brand-icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: #7edb3a;
+  flex-shrink: 0;
+}
+
+.auth-brand-name {
+  font-size: 19px;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.03em;
+}
+
+/* Marketing copy in the left panel */
+.auth-panel-copy {
+  margin-top: auto;
+  padding-top: 48px;
+}
+
+.auth-panel-headline {
+  font-size: 28px;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.04em;
+  line-height: 1.25;
+  margin-bottom: 14px;
+}
+
+.auth-panel-headline span {
+  color: #7edb3a;
+}
+
+.auth-panel-tagline {
+  font-size: 14px;
+  color: #9b9b98;
+  line-height: 1.65;
+  max-width: 300px;
+}
+
+/* Feature chips in left panel */
+.auth-panel-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 28px;
+}
+
+.auth-panel-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #c8c8c0;
+}
+
+.auth-panel-chip-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #7edb3a;
+  flex-shrink: 0;
+}
+
+/* ---------- Right panel: very lightly frosted so the orb structure shows through ---------- */
+.auth-panel-right {
+  background: rgba(247, 246, 243, 0.45);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 32px;
+  position: relative;
+  z-index: 1;
+}
+
+/* ---------- Form card: solid white so form is always readable ---------- */
+.auth-card {
+  width: 100%;
+  max-width: 400px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(232, 232, 229, 0.9);
+  border-radius: 18px;
+  padding: 40px 36px 32px;
+  box-shadow: 0 1px 2px rgba(17, 17, 17, 0.04), 0 20px 60px -12px rgba(17, 17, 17, 0.18);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  animation: auth-card-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.auth-card--wide {
+  max-width: 440px;
+}
+
+@keyframes auth-card-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Mobile: show brand inside card when left panel is hidden */
+.auth-card-brand {
+  display: none;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 28px;
+}
+
+@media (max-width: 800px) {
+  .auth-card-brand { display: flex; }
+  .auth-card-brand-icon {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: #7edb3a;
+  }
+  .auth-card-brand-name {
+    font-size: 17px;
+    font-weight: 800;
+    color: #151515;
+    letter-spacing: -0.02em;
+  }
+}
+
+/* ---------- Headings ---------- */
+.auth-title {
+  font-size: 22px;
+  font-weight: 800;
+  color: #151515;
+  letter-spacing: -0.04em;
+  margin-bottom: 5px;
+}
+
+.auth-sub {
+  font-size: 13.5px;
+  color: #777777;
+  margin-bottom: 28px;
+}
+
+/* ---------- Form fields ---------- */
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.auth-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #2f3437;
+}
+
+.auth-label-hint {
+  color: #8a8a8a;
+  font-weight: 400;
+}
+
+.auth-input {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid #dcdcd8;
+  background: #fcfcfa;
+  font-size: 14px;
+  color: #151515;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.auth-input::placeholder {
+  color: #aaaaaa;
+}
+
+.auth-input:focus {
+  border-color: #4f8f1c;
+  box-shadow: 0 0 0 3px #eefbe7;
+}
+
+/* ---------- Error message ---------- */
+.auth-error {
+  font-size: 13px;
+  color: #c0392b;
+  background: rgba(192, 57, 43, 0.06);
+  border: 1px solid rgba(192, 57, 43, 0.18);
+  border-radius: 8px;
+  padding: 9px 12px;
+}
+
+/* ---------- Submit button: matches rail dark style ---------- */
+.auth-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #111111;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  font-family: inherit;
+  border: none;
+  border-radius: 10px;
+  padding: 12px;
+  cursor: pointer;
+  margin-top: 6px;
+  transition: background 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+              transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: 0 1px 3px rgba(17, 17, 17, 0.18);
+}
+
+.auth-btn:hover:not(:disabled) {
+  background: #1e1e1e;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 16px rgba(17, 17, 17, 0.22);
+}
+
+.auth-btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.auth-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Lime spinner to match accent */
+.auth-spinner {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border: 2.5px solid rgba(255, 255, 255, 0.3);
+  border-top-color: #7edb3a;
+  border-radius: 50%;
+  animation: auth-spin 0.65s linear infinite;
+}
+
+@keyframes auth-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ---------- Switch link ---------- */
+.auth-switch {
+  margin-top: 22px;
+  font-size: 13px;
+  color: #8a8a8a;
+  text-align: center;
+}
+
+.auth-link {
+  background: none;
+  border: none;
+  color: #4f8f1c;
+  font-size: 13px;
+  font-family: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  transition: color 0.15s;
+}
+
+.auth-link:hover {
+  color: #7edb3a;
+}

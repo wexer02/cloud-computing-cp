@@ -113,8 +113,15 @@ tenants
 users
   id (pk), tenant_id (fk), name, email, password_hash, role, created_at
 
+teams
+  id (pk), tenant_id (fk), name, description, lead_id (fk users.id)
+
+team_members
+  team_id (fk), user_id (fk), tenant_id (fk)  -- join table, PK (team_id, user_id)
+
 projects
-  id (pk), tenant_id (fk), name, description, deadline, status
+  id (pk), tenant_id (fk), name, description, deadline, status,
+  team_id (fk teams.id, nullable)
 
 tasks
   id (pk), tenant_id (fk), project_id (fk), assigned_to (fk users.id),

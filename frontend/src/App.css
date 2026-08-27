@@ -39,7 +39,9 @@
 
 /* ---------- Icon rail ---------- */
 .rail {
-  position: relative;
+  position: sticky;
+  top: 0;
+  height: 100dvh;
   z-index: 2;
   display: flex;
   flex-direction: column;
@@ -48,6 +50,8 @@
   padding: 18px 0 22px;
   background: var(--rail);
   border-right: 1px solid var(--rail-line);
+  /* Prevent the rail itself from scrolling */
+  overflow: hidden;
 }
 
 .rail-brand {
@@ -116,6 +120,15 @@
 .rail-avatar:hover {
   border-color: var(--accent);
   background: #333;
+}
+
+.rail-logout {
+  color: #66668a;
+  transition: color 0.18s, background 0.18s;
+}
+.rail-logout:hover {
+  color: #f87171;
+  background: rgba(248, 113, 113, 0.1);
 }
 
 /* Tooltips (rail) */

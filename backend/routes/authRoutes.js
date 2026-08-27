@@ -127,4 +127,57 @@ router.post('/login', async (req, res) => {
   }
 });
 
+/**
+ * PUT /api/auth/password
+ * Change the authenticated user's password.
+ * Requires the current password for verification (bcrypt compare) before
+ * hashing and storing the new one. Never logs or returns any password value.
+ */
+const { authenticateToken } = require('../middleware/auth');
+
+router.put('/password', authenticateToken, async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ error: 'currentPassword and newPassword are required' });
+    }
+    if (newPassword.length < 8) {
+      return res.status(400).json({ error: 'New password must be at least 8 characters' });
+    }
+
+    // Fetch the row including password_hash. We use the same SECURITY DEFINER
+    // function as login so the lookup works without an active tenant context
+    // (the token already proves who the user is).
+    const userRes = await pool.query('SELECT * FROM auth_get_user_by_email($1)', [req.user.email]);
+    if (userRes.rows.length === 0) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    const user = userRes.rows[0];
+
+    // Verify the current password before allowing the change.
+    const valid = await bcrypt.compare(currentPassword, user.password_hash);
+    if (!valid) {
+      return res.status(401).json({ error: 'Current password is incorrect' });
+    }
+
+    const newHash = await bcrypt.hash(newPassword, 10);
+
+    // Update inside the tenant context so RLS + app_user privileges apply.
+    await runWithTenantContext(req.user.tenant_id, async (client) => {
+      await client.query(
+        'UPDATE users SET password_hash = $1 WHERE id = $2',
+        [newHash, req.user.user_id]
+      );
+    });
+
+    // Don't return the hash or any password-related field.
+    return res.json({ message: 'Password updated successfully' });
+  } catch (err) {
+    console.error('Password change error:', err);
+    return res.status(500).json({ error: 'Failed to update password', details: err.message });
+  }
+});
+
 module.exports = router;
+

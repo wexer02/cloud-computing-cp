@@ -1,4 +1,4 @@
-import type { DashboardData, Member, Project, Subtask, Task, TaskSummary } from './types';
+import type { DashboardData, Member, Project, Subtask, Task, TaskSummary, Team } from './types';
 
 /**
  * SYNTHETIC SAMPLE DATA — clearly labeled in the UI via `isDemo`.
@@ -14,9 +14,70 @@ function daysFromNow(days: number): string {
 const team: Member[] = [
   { id: 'u-alice', name: 'Alice Chen', email: 'alice@halcyon.example', role: 'Admin' },
   { id: 'u-marcus', name: 'Marcus Webb', email: 'marcus@halcyon.example', role: 'Manager' },
+  { id: 'u-maya', name: 'Maya Patel', email: 'maya@halcyon.example', role: 'Manager' },
   { id: 'u-priya', name: 'Priya Nair', email: 'priya@halcyon.example', role: 'Employee' },
   { id: 'u-tomas', name: 'Tomás Ruiz', email: 'tomas@halcyon.example', role: 'Employee' },
+  { id: 'u-jonas', name: 'Jonas Lindqvist', email: 'jonas@halcyon.example', role: 'Employee' },
+  { id: 'u-emma', name: 'Emma Sato', email: 'emma@halcyon.example', role: 'Employee' },
+  { id: 'u-diego', name: 'Diego Morales', email: 'diego@halcyon.example', role: 'Employee' },
 ];
+
+/**
+ * Demo teams — a thin, clearly-labeled layer on top of the demo store, used
+ * only when there's no token (or the backend is unreachable). The real data
+ * path is /api/teams (see backend/routes/teamRoutes.js). Each def references
+ * members and projects by id so nothing drifts from the store the rest of
+ * the app renders.
+ */
+interface TeamDef {
+  id: string;
+  name: string;
+  description: string;
+  leadId: string;
+  memberIds: string[];
+  projectIds: string[];
+}
+
+const teamDefs: TeamDef[] = [
+  {
+    id: 'team-product',
+    name: 'Product',
+    description: 'Owns the roadmap, launches, and customer onboarding.',
+    leadId: 'u-alice',
+    memberIds: ['u-alice', 'u-priya', 'u-maya'],
+    projectIds: ['p-1', 'p-6'],
+  },
+  {
+    id: 'team-engineering',
+    name: 'Engineering',
+    description: 'Builds and ships the platform — apps, APIs, and analytics.',
+    leadId: 'u-marcus',
+    memberIds: ['u-marcus', 'u-tomas', 'u-jonas', 'u-diego'],
+    projectIds: ['p-2', 'p-5'],
+  },
+  {
+    id: 'team-design',
+    name: 'Design',
+    description: 'Craft, brand, and the details customers feel.',
+    leadId: 'u-maya',
+    memberIds: ['u-maya', 'u-emma'],
+    projectIds: ['p-3', 'p-4'],
+  },
+];
+
+/** Resolve team defs against the demo store so ids can't drift. */
+export function demoTeams(): Team[] {
+  const member = (id: string) => team.find((m) => m.id === id);
+  const project = (id: string) => demoStore.projects.find((p) => p.id === id);
+  return teamDefs.map((def) => ({
+    id: def.id,
+    name: def.name,
+    description: def.description,
+    lead: member(def.leadId) ?? team[0],
+    members: def.memberIds.map(member).filter((m): m is Member => m !== undefined),
+    projects: def.projectIds.map(project).filter((p): p is Project => p !== undefined),
+  }));
+}
 
 function sub(id: string, title: string, done: boolean): Subtask {
   return { id, title, done };

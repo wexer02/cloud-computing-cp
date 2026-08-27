@@ -1,48 +1,42 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import './App.css';
 import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
 import { DashboardPage } from './pages/DashboardPage';
 import { ProjectsPage } from './pages/ProjectsPage';
 import { TasksPage } from './pages/TasksPage';
-import { StubPage, type StubMeta } from './pages/StubPage';
-import { getDashboard } from './lib/api';
-import { useHashRoute, type RouteId } from './lib/router';
+import { TeamPage } from './pages/TeamPage';
+import { LoginPage } from './pages/LoginPage';
+import { RegisterPage } from './pages/RegisterPage';
+import { AcceptInvitePage } from './pages/AcceptInvitePage';
+import { SettingsPage } from './pages/SettingsPage';
+import { getDashboard, isLoggedIn, logoutUser } from './lib/api';
+import { useHashRoute, navigate } from './lib/router';
 import type { DashboardData } from './lib/types';
-import { IconSettings, IconUsers } from './lib/icons';
-
-// The three.js orb is decorative and below the fold of the skeleton's needs,
-// so it loads lazily — the 700 kB+ chunk never blocks first paint.
+// The three.js orb is decorative; loads lazily so it never blocks first paint.
 const AmbientBackground = lazy(() =>
   import('./components/AmbientBackground').then((m) => ({ default: m.AmbientBackground })),
 );
 
-/**
- * Phases 2–4a: Dashboard, Projects, and Tasks routes are live. Team and
- * Settings still render honest "ships in Phase N" placeholders.
- */
-const STUB_META: Record<Exclude<RouteId, 'dashboard' | 'projects' | 'tasks'>, StubMeta> = {
-  team: {
-    title: 'Team',
-    sub: 'The people inside this workspace and the roles they hold.',
-    phase: '4',
-    coming: 'Member directory, role badges, and the invite flow.',
-    icon: <IconUsers width={26} height={26} />,
-  },
-  settings: {
-    title: 'Settings',
-    sub: 'Workspace details, roles, and security controls.',
-    phase: '4',
-    coming: 'Workspace settings, role management, and tenant security notes.',
-    icon: <IconSettings width={26} height={26} />,
-  },
-};
 
 export default function App() {
   const route = useHashRoute();
+  const [authed, setAuthed] = useState(isLoggedIn);
   const [data, setData] = useState<DashboardData | null>(null);
   const [query, setQuery] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
+
+  // Keep authed state in sync with localStorage (e.g. logout in another tab).
+  useEffect(() => {
+    const onStorage = () => setAuthed(isLoggedIn());
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
+  // Re-sync after hash navigation (covers same-tab login/logout).
+  useEffect(() => {
+    setAuthed(isLoggedIn());
+  }, [route]);
 
   // Load shell data (workspace name + current user). Falls back to clearly
   // labeled demo data when the backend isn't reachable yet.
@@ -54,6 +48,12 @@ export default function App() {
     return () => {
       alive = false;
     };
+  }, [authed]);
+
+  // Exposed to child pages so any mutation (task created/updated/deleted,
+  // project created/updated) can trigger a fresh dashboard pull.
+  const refreshDashboard = useCallback(() => {
+    getDashboard().then(setData);
   }, []);
 
   // "/" focuses search from anywhere — unless the user is already typing
@@ -75,12 +75,30 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  // Auth gate: show login/register/accept-invite pages before the main shell.
+  if (!authed) {
+    if (route === 'register') return <RegisterPage />;
+    if (route === 'accept-invite') return <AcceptInvitePage />;
+    return <LoginPage />;
+  }
+
+  function handleLogout() {
+    logoutUser();
+    setAuthed(false);
+    setData(null);
+    navigate('login');
+  }
+
   return (
     <div className="shell">
       <Suspense fallback={null}>
         <AmbientBackground />
       </Suspense>
-      <Sidebar current={route} userName={data?.currentUser.name ?? 'Team member'} />
+      <Sidebar
+        current={route}
+        userName={data?.currentUser.name ?? 'Team member'}
+        onLogout={handleLogout}
+      />
 
       <div className="shell-main">
         <TopBar data={data} query={query} onQuery={setQuery} inputRef={searchRef} />
@@ -90,11 +108,13 @@ export default function App() {
           {route === 'dashboard' ? (
             <DashboardPage key="dashboard" data={data} query={query} />
           ) : route === 'projects' ? (
-            <ProjectsPage key="projects" data={data} query={query} />
+            <ProjectsPage key="projects" data={data} query={query} onRefresh={refreshDashboard} />
           ) : route === 'tasks' ? (
-            <TasksPage key="tasks" data={data} query={query} />
+            <TasksPage key="tasks" data={data} query={query} onRefresh={refreshDashboard} />
+          ) : route === 'team' ? (
+            <TeamPage key="team" data={data} query={query} />
           ) : (
-            <StubPage key={route} meta={STUB_META[route]} />
+            <SettingsPage key="settings" data={data} onRefresh={refreshDashboard} />
           )}
         </main>
       </div>

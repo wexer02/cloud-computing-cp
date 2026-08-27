@@ -19,6 +19,21 @@ export interface Member {
   role: Role;
 }
 
+/**
+ * A team — a lead plus the members and projects they own. Resolved (lead /
+ * members / projects are the actual objects, not ids) so pages stay dumb.
+ * The backend builds these from the teams/team_members tables (see
+ * backend/routes/teamRoutes.js); the demo layer is only the no-token fallback.
+ */
+export interface Team {
+  id: string;
+  name: string;
+  description: string;
+  lead: Member;
+  members: Member[];
+  projects: Project[];
+}
+
 export interface Project {
   id: string;
   name: string;

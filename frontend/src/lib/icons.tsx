@@ -170,6 +170,15 @@ export function IconCheck(p: IconProps) {
   );
 }
 
+export function IconMail(p: IconProps) {
+  return (
+    <Icon {...p}>
+      <rect x="3.5" y="5.5" width="17" height="13" rx="2.5" />
+      <path d="m4.5 7.5 7.5 5.5 7.5-5.5" />
+    </Icon>
+  );
+}
+
 export function IconArrowRight(p: IconProps) {
   return (
     <Icon {...p}>

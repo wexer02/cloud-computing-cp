@@ -24,7 +24,15 @@ const NAV: NavItem[] = [
   { id: 'settings', label: 'Settings', Icon: IconSettings },
 ];
 
-export function Sidebar({ current, userName }: { current: RouteId; userName: string }) {
+export function Sidebar({
+  current,
+  userName,
+  onLogout,
+}: {
+  current: RouteId;
+  userName: string;
+  onLogout?: () => void;
+}) {
   return (
     <aside className="rail" aria-label="Primary navigation">
       <button
@@ -67,6 +75,24 @@ export function Sidebar({ current, userName }: { current: RouteId; userName: str
         >
           <span>{initials(userName)}</span>
         </button>
+        {onLogout && (
+          <button
+            id="sidebar-logout"
+            type="button"
+            className="rail-item rail-logout"
+            onClick={onLogout}
+            aria-label="Sign out"
+            data-tooltip="Sign out"
+            title="Sign out"
+          >
+            {/* Simple logout arrow icon */}
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
+          </button>
+        )}
       </div>
     </aside>
   );

@@ -29,15 +29,15 @@ router.get('/', async (req, res) => {
  */
 router.post('/', requireRole(['Admin', 'Manager']), async (req, res) => {
   try {
-    const { project_id, name, assigned_to, priority, deadline, status } = req.body;
+    const { project_id, name, assigned_to, priority, deadline, status, labels } = req.body;
     if (!project_id || !name) {
       return res.status(400).json({ error: 'project_id and name are required' });
     }
 
     const task = await runWithTenantContext(req.user.tenant_id, async (client) => {
       const result = await client.query(
-        `INSERT INTO tasks (tenant_id, project_id, assigned_to, name, priority, deadline, status)
-         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+        `INSERT INTO tasks (tenant_id, project_id, assigned_to, name, priority, deadline, status, labels)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
         [
           req.user.tenant_id,
           project_id,
@@ -46,6 +46,7 @@ router.post('/', requireRole(['Admin', 'Manager']), async (req, res) => {
           priority || 'medium',
           deadline || null,
           status || 'pending',
+          labels && Array.isArray(labels) ? labels : [],
         ]
       );
       return result.rows[0];
@@ -64,7 +65,7 @@ router.post('/', requireRole(['Admin', 'Manager']), async (req, res) => {
  */
 router.put('/:id', async (req, res) => {
   try {
-    const { name, assigned_to, priority, deadline, status } = req.body;
+    const { name, assigned_to, priority, deadline, status, labels } = req.body;
 
     const task = await runWithTenantContext(req.user.tenant_id, async (client) => {
       const result = await client.query(
@@ -73,9 +74,12 @@ router.put('/:id', async (req, res) => {
              assigned_to = COALESCE($2, assigned_to),
              priority = COALESCE($3, priority),
              deadline = COALESCE($4, deadline),
-             status = COALESCE($5, status)
-         WHERE id = $6 RETURNING *`,
-        [name, assigned_to, priority, deadline, status, req.params.id]
+             status = COALESCE($5, status),
+             labels = COALESCE($6, labels)
+         WHERE id = $7 RETURNING *`,
+        [name, assigned_to, priority, deadline, status,
+         labels !== undefined ? labels : null,
+         req.params.id]
       );
       return result.rows[0];
     });

@@ -32,7 +32,7 @@ type ModalState = { mode: 'create' } | { mode: 'edit'; task: Task } | null;
    metadata toolbar and the image-4 subtask checklist.
    ============================================================ */
 
-export function TasksPage({ data, query }: { data: DashboardData | null; query: string }) {
+export function TasksPage({ data, query, onRefresh }: { data: DashboardData | null; query: string; onRefresh?: () => void }) {
   const [tasks, setTasks] = useState<Task[] | null>(null);
   const [projects, setProjects] = useState<Project[] | null>(null);
   const [showCompleted, setShowCompleted] = useState(true);
@@ -63,23 +63,23 @@ export function TasksPage({ data, query }: { data: DashboardData | null; query: 
     setTasks((prev) => prev?.map((t) => (t.id === task.id ? { ...t, status: next } : t)) ?? prev);
     updateTask(task.id, { status: next })
       .then(() => getTasks())
-      .then(setTasks)
+      .then((list) => { setTasks(list); onRefresh?.(); })
       .catch((err) => {
         setError(err instanceof Error ? err.message : 'Something went wrong.');
         return getTasks().then(setTasks);
       });
-  }, []);
+  }, [onRefresh]);
 
   const remove = useCallback((task: Task) => {
     setTasks((prev) => prev?.filter((t) => t.id !== task.id) ?? prev);
     deleteTask(task.id)
       .then(() => getTasks())
-      .then(setTasks)
+      .then((list) => { setTasks(list); onRefresh?.(); })
       .catch((err) => {
         setError(err instanceof Error ? err.message : 'Something went wrong.');
         return getTasks().then(setTasks);
       });
-  }, []);
+  }, [onRefresh]);
 
   const openCreate = () => {
     triggerRef.current = newButtonRef.current;
@@ -116,6 +116,7 @@ export function TasksPage({ data, query }: { data: DashboardData | null; query: 
         await createTask(input);
       }
       setTasks(await getTasks());
+      onRefresh?.();
       closeModal();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong.');

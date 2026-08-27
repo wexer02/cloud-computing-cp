@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import '../projects.css';
-import type { DashboardData, Project, ProjectStatus } from '../lib/types';
+import type { DashboardData, Project, ProjectStatus, Team } from '../lib/types';
 import { fromDateInput, relativeDay, shortDate, toDateInput } from '../lib/format';
 import {
   createProject,
   deleteProject,
   getProjects,
+  getTeams,
   updateProject,
   type ProjectInput,
 } from '../lib/api';
@@ -32,10 +33,12 @@ const FILTERS: { id: Filter; label: string }[] = [
 interface ProjectsPageProps {
   data: DashboardData | null;
   query: string;
+  onRefresh?: () => void;
 }
 
-export function ProjectsPage({ data, query }: ProjectsPageProps) {
+export function ProjectsPage({ data, query, onRefresh }: ProjectsPageProps) {
   const [projects, setProjects] = useState<Project[] | null>(null);
+  const [teams, setTeams] = useState<Team[]>([]);
   const [filter, setFilter] = useState<Filter>('all');
   const [modal, setModal] = useState<ModalState>(null);
   const [deleting, setDeleting] = useState<Project | null>(null);
@@ -46,8 +49,11 @@ export function ProjectsPage({ data, query }: ProjectsPageProps) {
 
   const load = useCallback(() => {
     let alive = true;
-    getProjects().then((list) => {
-      if (alive) setProjects(list);
+    Promise.all([getProjects(), getTeams()]).then(([pList, tList]) => {
+      if (alive) {
+        setProjects(pList);
+        setTeams(tList);
+      }
     });
     return () => {
       alive = false;
@@ -98,6 +104,7 @@ export function ProjectsPage({ data, query }: ProjectsPageProps) {
         await createProject(input);
       }
       setProjects(await getProjects());
+      onRefresh?.();
       closeModal();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong.');
@@ -113,6 +120,7 @@ export function ProjectsPage({ data, query }: ProjectsPageProps) {
     try {
       await deleteProject(deleting.id);
       setProjects(await getProjects());
+      onRefresh?.();
       setDeleting(null);
       // The trigger row is gone; land focus somewhere stable.
       requestAnimationFrame(() => newButtonRef.current?.focus());
@@ -302,6 +310,7 @@ export function ProjectsPage({ data, query }: ProjectsPageProps) {
         <ProjectModal
           key={modal.mode === 'edit' ? modal.project.id : 'create'}
           state={modal}
+          teams={teams}
           busy={busy}
           error={error}
           onCancel={closeModal}
@@ -344,18 +353,20 @@ export function ProjectsPage({ data, query }: ProjectsPageProps) {
 
 interface ProjectModalProps {
   state: Exclude<ModalState, null>;
+  teams?: Team[];
   busy: boolean;
   error: string | null;
   onCancel: () => void;
   onSave: (input: ProjectInput, id?: string) => void;
 }
 
-function ProjectModal({ state, busy, error, onCancel, onSave }: ProjectModalProps) {
+function ProjectModal({ state, teams = [], busy, error, onCancel, onSave }: ProjectModalProps) {
   const editing = state.mode === 'edit' ? state.project : null;
   const [name, setName] = useState(editing?.name ?? '');
   const [description, setDescription] = useState(editing?.description ?? '');
   const [status, setStatus] = useState<ProjectStatus>(editing?.status ?? 'active');
   const [deadline, setDeadline] = useState(toDateInput(editing?.deadline));
+  const [teamId, setTeamId] = useState<string>(editing?.team_id ?? '');
   const [touched, setTouched] = useState(false);
 
   const submit = (e: React.FormEvent) => {
@@ -370,6 +381,7 @@ function ProjectModal({ state, busy, error, onCancel, onSave }: ProjectModalProp
         description: description.trim(),
         status,
         deadline: fromDateInput(deadline),
+        team_id: teamId || null,
       },
       editing?.id,
     );
@@ -421,6 +433,26 @@ function ProjectModal({ state, busy, error, onCancel, onSave }: ProjectModalProp
               onChange={(e) => setDescription(e.target.value)}
             />
           </div>
+
+          {teams.length > 0 && (
+            <div className="field">
+              <label htmlFor="project-team">
+                Assigned Team <span className="field-opt">Optional</span>
+              </label>
+              <select
+                id="project-team"
+                value={teamId}
+                onChange={(e) => setTeamId(e.target.value)}
+              >
+                <option value="">(None - Workspace Only)</option>
+                {teams.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div className="field-row">
             <div className="field">

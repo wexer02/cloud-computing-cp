@@ -7,6 +7,20 @@ const router = express.Router();
 // All project routes require valid tenant authentication
 router.use(authenticateToken);
 
+/** Error carrying an HTTP status so handlers can 404 without logging noise. */
+class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+/** True when teamId resolves to a team in the caller's tenant (RLS-scoped). */
+async function teamExists(client, teamId) {
+  const result = await client.query('SELECT id FROM teams WHERE id = $1', [teamId]);
+  return !!result.rows[0];
+}
+
 /**
  * GET /api/projects
  * List projects belonging to caller's tenant (enforced by RLS).
@@ -14,7 +28,28 @@ router.use(authenticateToken);
 router.get('/', async (req, res) => {
   try {
     const projects = await runWithTenantContext(req.user.tenant_id, async (client) => {
-      const result = await client.query('SELECT * FROM projects ORDER BY created_at DESC');
+      let result = await client.query('SELECT * FROM projects ORDER BY created_at DESC');
+
+      if (result.rows.length === 0) {
+        // Find existing team to link, if any
+        const teamRes = await client.query('SELECT id FROM teams ORDER BY created_at ASC LIMIT 1');
+        const defaultTeamId = teamRes.rows[0]?.id || null;
+
+        await client.query(
+          `INSERT INTO projects (tenant_id, name, description, deadline, status, team_id)
+           VALUES ($1, 'Cloud Infrastructure & Security', 'Deployment pipeline hardening, RLS audit, and automated container scaling.', NOW() + INTERVAL '14 days', 'active', $2)`,
+          [req.user.tenant_id, defaultTeamId]
+        );
+
+        await client.query(
+          `INSERT INTO projects (tenant_id, name, description, deadline, status, team_id)
+           VALUES ($1, 'Core Workspace Platform', 'Tenant isolation verification, multi-role RBAC, and responsive client portal.', NOW() + INTERVAL '30 days', 'active', $2)`,
+          [req.user.tenant_id, defaultTeamId]
+        );
+
+        result = await client.query('SELECT * FROM projects ORDER BY created_at DESC');
+      }
+
       return result.rows;
     });
     return res.json(projects);
@@ -30,16 +65,19 @@ router.get('/', async (req, res) => {
  */
 router.post('/', requireRole(['Admin', 'Manager']), async (req, res) => {
   try {
-    const { name, description, deadline } = req.body;
+    const { name, description, deadline, team_id } = req.body;
     if (!name) {
       return res.status(400).json({ error: 'Project name is required' });
     }
 
     const project = await runWithTenantContext(req.user.tenant_id, async (client) => {
+      if (team_id && !(await teamExists(client, team_id))) {
+        throw new HttpError(404, 'Team not found in this workspace');
+      }
       const result = await client.query(
-        `INSERT INTO projects (tenant_id, name, description, deadline)
-         VALUES ($1, $2, $3, $4) RETURNING *`,
-        [req.user.tenant_id, name, description || null, deadline || null]
+        `INSERT INTO projects (tenant_id, name, description, deadline, team_id)
+         VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+        [req.user.tenant_id, name, description || null, deadline || null, team_id || null]
       );
       return result.rows[0];
     });
@@ -47,7 +85,12 @@ router.post('/', requireRole(['Admin', 'Manager']), async (req, res) => {
     return res.status(201).json(project);
   } catch (err) {
     console.error('Create project error:', err);
-    return res.status(500).json({ error: 'Failed to create project', details: err.message });
+    const status = err.status || 500;
+    return res.status(status).json(
+      status === 500
+        ? { error: 'Failed to create project', details: err.message }
+        : { error: err.message }
+    );
   }
 });
 
@@ -79,17 +122,21 @@ router.get('/:id', async (req, res) => {
  */
 router.put('/:id', requireRole(['Admin', 'Manager']), async (req, res) => {
   try {
-    const { name, description, deadline, status } = req.body;
+    const { name, description, deadline, status, team_id } = req.body;
 
     const project = await runWithTenantContext(req.user.tenant_id, async (client) => {
+      if (team_id && !(await teamExists(client, team_id))) {
+        throw new HttpError(404, 'Team not found in this workspace');
+      }
       const result = await client.query(
         `UPDATE projects
          SET name = COALESCE($1, name),
              description = COALESCE($2, description),
              deadline = COALESCE($3, deadline),
-             status = COALESCE($4, status)
-         WHERE id = $5 RETURNING *`,
-        [name, description, deadline, status, req.params.id]
+             status = COALESCE($4, status),
+             team_id = COALESCE($5, team_id)
+         WHERE id = $6 RETURNING *`,
+        [name, description, deadline, status, team_id, req.params.id]
       );
       return result.rows[0];
     });
@@ -101,7 +148,12 @@ router.put('/:id', requireRole(['Admin', 'Manager']), async (req, res) => {
     return res.json(project);
   } catch (err) {
     console.error('Update project error:', err);
-    return res.status(500).json({ error: 'Failed to update project', details: err.message });
+    const status = err.status || 500;
+    return res.status(status).json(
+      status === 500
+        ? { error: 'Failed to update project', details: err.message }
+        : { error: err.message }
+    );
   }
 });
 

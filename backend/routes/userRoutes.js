@@ -55,4 +55,42 @@ router.get('/:id', async (req, res) => {
   }
 });
 
+/**
+ * PUT /api/users/me
+ * Update the authenticated user's own display name.
+ * email and role are intentionally not editable here:
+ *  - email is the login identity (changing it without reverification is a security risk)
+ *  - role is admin-controlled, not self-assigned
+ */
+router.put('/me', async (req, res) => {
+  try {
+    const { name } = req.body;
+    if (!name || typeof name !== 'string' || !name.trim()) {
+      return res.status(400).json({ error: 'name is required' });
+    }
+
+    const user = await runWithTenantContext(req.user.tenant_id, async (client) => {
+      // WHERE id = $2 is redundant with RLS (which already scopes to the tenant)
+      // but we also gate on user_id so someone can't update another user's name.
+      const result = await client.query(
+        `UPDATE users SET name = $1
+         WHERE id = $2
+         RETURNING id, tenant_id, name, email, role, created_at`,
+        [name.trim(), req.user.user_id]
+      );
+      return result.rows[0];
+    });
+
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    return res.json(user);
+  } catch (err) {
+    console.error('Update profile error:', err);
+    return res.status(500).json({ error: 'Failed to update profile', details: err.message });
+  }
+});
+
 module.exports = router;
+
